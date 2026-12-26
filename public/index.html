@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HELIX 抢烧情报站 · 每日战报复盘</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">HX</div>
+      <div>
+        <h1>Helix 情报站</h1>
+        <p>Anubis 链上抢烧复盘</p>
+      </div>
+    </div>
+    <div class="status">
+      <span class="dot"></span>
+      <div>只读链上数据 <b id="status-days">—</b> 天<br><small>1 秒出块 · 每日 11:59 开闸</small></div>
+    </div>
+    <nav class="nav">
+      <a href="#overview">每日战报</a>
+      <a href="#forecast">明日研判</a>
+      <a href="#teams">中签车队</a>
+      <a href="#whales">巨鲸出勤</a>
+      <a href="#trend">价格趋势</a>
+      <a href="#wallet-db">全网钱包库</a>
+      <a href="#address-result" id="nav-address">地址查询</a>
+    </nav>
+    <div class="side-note">
+      <p><strong>数据源</strong><br>Anubis RPC：LEDGER burn 事件 + 交易回执</p>
+      <p><strong>口径</strong><br>1 席位 = 1 个成功燃烧的钱包（500 LGNS）；1 支车队 = 同一个 tx.from</p>
+      <p class="muted">纯只读公共节点 · 零私钥 · 不接钱包</p>
+      <p class="muted" id="side-generated">—</p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">每日战报复盘室</div>
+        <h2 id="page-title">HELIX 抢烧情报</h2>
+      </div>
+      <div class="top-actions">
+        <select id="date-select" aria-label="选择日期"></select>
+        <button id="btn-reload" class="btn">刷新</button>
+        <button id="btn-sync" class="btn primary">同步链上</button>
+        <div class="search">
+          <input id="addr-input" placeholder="输入 0x 地址查车队/席位" spellcheck="false" autocomplete="off">
+          <button id="addr-search-btn">查地址</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="loading" class="loading">正在读取链上战报…</div>
+
+    <div id="content" class="hidden">
+      <section id="overview" class="kpi-grid"></section>
+
+      <section id="address-result" class="panel hidden"></section>
+
+      <section id="teams" class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>当日中签车队明细</h3>
+            <div class="sub" id="teams-sub">—</div>
+          </div>
+          <div class="sort-group" id="sort-group">
+            <button class="sort-btn" data-sort="seats">按席位</button>
+            <button class="sort-btn" data-sort="avgPrice">按出价</button>
+            <button class="sort-btn" data-sort="totalCost">按总耗</button>
+            <button class="sort-btn" data-sort="txCount">按笔数</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="teams-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>车队 / 车头地址</th>
+                <th>席位</th>
+                <th>笔数</th>
+                <th>均出价 gwei</th>
+                <th>单号实耗 Gas</th>
+                <th>单号 gasLimit</th>
+                <th>单号实耗 DAI</th>
+                <th>当日总耗 DAI</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="teams-tbody"></tbody>
+          </table>
+        </div>
+        <div class="table-note">均出价 = 按席位加权平均 effectiveGasPrice；单号指标 = 车队总量 ÷ 席位数。点击「明细」看每笔交易，点击地址可查历史。</div>
+      </section>
+
+      <section id="whales" class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>巨鲸出勤热力图</h3>
+            <div class="sub" id="whales-sub">—</div>
+          </div>
+          <div class="heat-legend" id="heat-legend"></div>
+        </div>
+        <div class="table-wrap">
+          <table class="heatmap" id="whale-table"></table>
+        </div>
+        <div class="table-note">按累计席位取 Top 12；单元格数字 = 当日该车队的席位数，颜色越深席位越多。</div>
+      </section>
+
+      <section id="trend" class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>历史价格与成本走势</h3>
+            <div class="sub" id="trend-sub">—</div>
+          </div>
+        </div>
+        <div class="charts">
+          <div class="chart-card">
+            <h4>出价走势（gwei，席位加权）</h4>
+            <div class="legend"><span><i style="background:#1d8b5e"></i>中位</span><span><i style="background:#a7cdbd"></i>P25</span><span><i style="background:#6fb496"></i>P75</span></div>
+            <div id="chart-price" class="svg-wrap"></div>
+          </div>
+          <div class="chart-card">
+            <h4>每日总耗（DAI）</h4>
+            <div class="legend"><span><i style="background:#1d8b5e"></i>成交</span><span><i style="background:#d6a445"></i>失败/重试</span></div>
+            <div id="chart-cost" class="svg-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="forecast" class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>明日研判与趋势</h3>
+            <div class="sub" id="forecast-sub">—</div>
+          </div>
+          <div class="countdown" id="forecast-countdown">—</div>
+        </div>
+        <div class="forecast-cards kpi-grid" id="forecast-cards"></div>
+        <div class="charts forecast-grid">
+          <div class="chart-card">
+            <h4>近 14 天价格区间与下一窗口参考</h4>
+            <div class="legend"><span><i style="background:#1d8b5e"></i>中位</span><span><i style="background:#d6a445"></i>地板</span><span><i style="background:#d9efe3"></i>P25–P75 区间</span><span><i style="background:#1d8b5e;opacity:.55"></i>模型外推</span></div>
+            <div id="chart-forecast" class="svg-wrap"></div>
+          </div>
+          <div class="chart-card">
+            <h4>参考出价档位（仅统计参考）</h4>
+            <table class="tx-table" id="forecast-tiers"></table>
+            <div class="table-note">参考价 = 近 7 天 P25 / 中位 / P75 / P90 的均值；覆盖天数 = 该档价格不低于历史当日地板 / P25 的天数。单席成本按近 7 天平均单席 gas 估算。</div>
+          </div>
+        </div>
+        <div class="table-wrap" style="margin-top:12px">
+          <table class="tx-table" id="forecast-days"></table>
+        </div>
+        <div class="table-note" id="forecast-note">—</div>
+      </section>
+
+      <section id="wallet-db" class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>全网钱包库</h3>
+            <div class="sub" id="wallet-db-sub">—</div>
+          </div>
+          <div class="sort-group" id="wd-tabs">
+            <button class="sort-btn active" data-wtype="wallets">燃烧钱包</button>
+            <button class="sort-btn" data-wtype="operators">车队车头</button>
+          </div>
+        </div>
+        <div class="wd-stats" id="wd-stats"></div>
+        <div class="wd-toolbar">
+          <input id="wd-search" placeholder="搜索地址 / 标签" spellcheck="false" autocomplete="off">
+          <select id="wd-filter" aria-label="筛选"></select>
+          <select id="wd-sort" aria-label="排序"></select>
+          <span class="wd-count" id="wd-count">—</span>
+        </div>
+        <div class="table-wrap">
+          <table class="teams-table wd-table">
+            <thead id="wd-thead"></thead>
+            <tbody id="wd-tbody"></tbody>
+          </table>
+        </div>
+        <div class="wd-pager">
+          <button id="wd-prev" class="btn">上一页</button>
+          <span id="wd-pageinfo">—</span>
+          <button id="wd-next" class="btn">下一页</button>
+        </div>
+      </section>
+
+      <footer class="notes">
+        <strong>口径说明：</strong>席位 = 成功 burn 事件数（每个 500 LGNS 钱包 1 席）；车队 = 燃烧交易的 tx.from；均价按席位加权；最低/最高为单笔成交价；P25/中位/P75/P90 为席位加权分位；失败/重试燃气 = 窗口附近区块（首块−1 到末块＋1）内，发往 LEDGER 或当日燃烧入口合约、但未产生 burn 事件的交易燃气成本（含回滚），仅作废油估算。
+        <br>数据直接读取 Anubis RPC，不依赖任何第三方接口；页面只读、不连接钱包、不构成投资建议。巨鲸标签按当席位数划分：≥50 巨鲸、≥20 大型车队、≥8 批量车队、≥2 小队、1 散户。
+      </footer>
+    </div>
+  </main>
+</div>
+<div id="toasts" class="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>

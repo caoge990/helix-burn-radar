@@ -1,0 +1,17 @@
+{
+  "name": "helix-burn-radar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HELIX 抢烧情报站：Anubis 链上每日抢烧车队/巨鲸复盘（只读）",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "preview": "node scripts/preview-static.js",
+    "build": "node scripts/export-static.js",
+    "collect": "node scripts/collect.js",
+    "build:wallet-history": "node scripts/build-wallet-history.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

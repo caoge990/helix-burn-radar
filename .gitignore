@@ -1,0 +1,8 @@
+node_modules/
+dist/
+_testdom/
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
