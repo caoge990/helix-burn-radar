@@ -25,13 +25,25 @@ Anubis Chain（chainId 6714）每日 HELIX 抢烧的**只读**复盘面板：按
 
 ### 每天的工作流
 
-- `schedule` 是 `20 4 * * *`（UTC）= **12:20（UTC+8）**。GitHub Actions 的 cron 偶有延迟；需要立即更新时在 Actions 页面手动 **Run workflow**。
+- `schedule` 是 `20 4 * * *`（UTC）= **12:20（UTC+8）**。GitHub Actions 的 `schedule` 是尽力而为，实测多次延迟数小时；需要立即更新时在 Actions 页面手动 **Run workflow**，或依赖下面的本机兜底任务。
 - `node scripts/collect.js --days=3`：补齐最近 3 天里缺失的日期（读取 Anubis RPC 的 LEDGER burn 事件与交易回执）。
 - `node scripts/export-static.js`：生成 `dist/` 静态站点（overview、每日数据、钱包库、地址索引）。
 - 如果 `data/` 有变化，用 `GITHUB_TOKEN` 自动提交回 `main`（提交信息 `chore(data): daily burn update`）。
 - 将 `dist/` 部署到 GitHub Pages。
 
 工作流已声明 `contents: write`、`pages: write`、`id-token: write`。若组织策略限制了写入，请在 **Settings → Actions → General → Workflow permissions** 中允许 GitHub Actions 读写仓库。
+
+### 本地每日兜底（Windows 任务计划程序）
+
+GitHub 的 cron 多次延迟（12:20 的计划到 13:45 仍未出现 run），因此本机增加每日兜底：
+
+- 任务 `HELIX-BurnRadar-Sync`：每天 **12:25（UTC+8）** 运行 `scripts/daily-sync.ps1`（StartWhenAvailable、可唤醒、允许电池供电、执行时限 15 分钟）。
+- 流程：对齐 `origin/main` → `node scripts/collect.js --days=1` → 有数据变化则 `git commit` + `git push origin main`（push 事件立即触发 Actions 构建部署）→ 轮询线上 `overview.json` 确认 `latestDate` 已是当天。
+- 若采集/推送失败，或轮询约 2 分钟后线上仍是旧日期：自动从 Windows 凭据管理器（GCM）读取 GitHub token，调用 `workflow_dispatch` 让云端重新采集并部署，再轮询约 4 分钟确认。
+- 只丢弃/重建 `data/` 下的本地改动；发现非 `data/` 本地改动或未推送的非 data 提交时，会跳过本地 reset 并直接走云端兜底。
+- 日志：`logs/daily-sync.log`（`*.log` 已被 gitignore）。
+- 手动补跑：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\daily-sync.ps1`，或在任务计划程序里启动 `HELIX-BurnRadar-Sync`。
+- GitHub 的 `20 4 * * *` 定时任务与 push/workflow_dispatch 全部保留，形成「云端定时 + 本机兜底」双通道。
 
 ### 静态版说明
 
@@ -143,7 +155,9 @@ helix-burn-radar/
 │  ├─ collect.js              采集指定日期
 │  ├─ build-wallet-history.js 全历史钱包库扫描（约 7 分钟）
 │  ├─ export-static.js        生成 dist/ 静态站点
-│  └─ preview-static.js       本地预览 dist/
+│  ├─ preview-static.js       本地预览 dist/
+│  ├─ daily-sync.ps1          本地每日采集 + 提交 + 推送 + 云端兜底
+│  └─ pages-ops.js            workflow_dispatch 与线上日期检查
 ├─ data/
 │  ├─ labels.json
 │  ├─ wallet-history.json     全历史钱包/车头索引（约 4.4MB）
