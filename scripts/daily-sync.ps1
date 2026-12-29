@@ -13,6 +13,16 @@ $ErrorActionPreference = 'Continue'
 $env:GIT_TERMINAL_PROMPT = '0'
 $env:GCM_INTERACTIVE = 'never'
 
+# 任务计划程序的 PATH 可能不包含用户安装的 Node/Git，显式补齐（已有则不重复）
+$extraPaths = @(
+  'C:\Users\Lenovo\AppData\Local\Programs\nodejs',
+  'C:\Users\Lenovo\AppData\Local\Programs\Git\cmd',
+  'C:\Users\Lenovo\AppData\Local\Programs\Git\ucrt64\bin'
+)
+foreach ($p in $extraPaths) {
+  if ((Test-Path -LiteralPath $p) -and ($env:Path -notlike "*$p*")) { $env:Path = $p + ';' + $env:Path }
+}
+
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $repo
 $logDir = Join-Path $repo 'logs'
